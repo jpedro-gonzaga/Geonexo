@@ -13,16 +13,11 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    container:
-      # Mantém os navegadores na mesma revisão do Playwright no lockfile.
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
-      options: --ipc=host
-    defaults:
-      run:
-        shell: bash
     env:
       PYTHONPATH: backend
       GEONEXO_TEST_URL: http://127.0.0.1:8000
+      # Mantém os navegadores na mesma revisão do Playwright no lockfile.
+      GEONEXO_BROWSER_IMAGE: mcr.microsoft.com/playwright:v1.65.2-noble
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,6 +25,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -45,7 +42,9 @@ jobs:
           python -m uvicorn server.main:app --host 127.0.0.1 --port 8000 &
           for attempt in {1..120}; do
             if curl -fsS http://127.0.0.1:8000/health | grep -q '"model_available":true'; then
-              npm --prefix frontend test
+              docker run --rm --network host --ipc host \
+                --volume "${GITHUB_WORKSPACE}:/workspace" --workdir /workspace/frontend \
+                --env GEONEXO_TEST_URL "$GEONEXO_BROWSER_IMAGE" npm test
               exit $?
             fi
             sleep 1
