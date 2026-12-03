@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { IconActivityHeartbeat, IconAdjustmentsHorizontal, IconArrowRight, IconArrowUpRight, IconCheck, IconChevronDown, IconDatabase, IconFolder, IconStack2, IconX } from '@tabler/icons-react'
-import gsap from 'gsap'
 import Assistant from './Assistant'
 import Home, { RecentProjects } from './Home'
 import Inspector from './Inspector'
 import Report from './Report'
 import { ImportForm, Settings } from './Settings'
 import Viewer from './Viewer'
+import { useScreenEntrance } from './motion'
 import { format, getConfig, getInspection, getWells, naturalWell, optionsFor, type Config, type ImportedWell, type Inspection, type Mode, type Notes, type Options, type Well } from './api'
 import { completedStages, readProject, readProjects, writeProject, type Project, type Stage } from './projects'
 import { stages } from './stages'
@@ -43,7 +43,7 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [dialog, setDialog] = useState<DialogName | null>(null)
   const panel = useRef<HTMLDialogElement>(null)
-  const stage = useRef<HTMLDivElement>(null)
+  const screen = useRef<HTMLDivElement>(null)
   const request = useRef<AbortController | null>(null)
   const catalog = useRef<AbortController | null>(null)
   const persisted = useRef(new Map<string, string>())
@@ -107,15 +107,7 @@ export default function App() {
     return () => { active = false }
   }, [project])
 
-  useLayoutEffect(() => {
-    if (!stage.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const context = gsap.context(() => {
-      gsap.fromTo('[data-stage-enter]', { opacity: 0.84, y: 4 }, {
-        opacity: 1, y: 0, duration: 0.18, stagger: 0.025, ease: 'power3.out', clearProps: 'transform,opacity',
-      })
-    }, stage)
-    return () => context.revert()
-  }, [step, activeId])
+  useScreenEntrance(screen, activeId, step)
 
   useEffect(() => {
     if (dialog && !panel.current?.open) panel.current?.showModal()
@@ -216,7 +208,7 @@ export default function App() {
     : storageFailed ? 'Disponível nesta aba'
     : savedStamp === project?.stamp ? 'Salvo neste navegador' : 'Salvando…'
 
-  return <div className="shell">
+  return <div className="shell" ref={screen}>
     <header className="topbar">
       <button type="button" className="brand" onClick={goHome} aria-label="Início do GeoNexo">
         <span className="brand-mark"><IconStack2 size={25} strokeWidth={1.75}/></span><strong>GeoNexo<span>.</span></strong>
@@ -230,7 +222,7 @@ export default function App() {
 
     {error && <div className="error-banner app-alert" role="alert">{error}</div>}
     {busy && !data && <div className="loading-bar app-alert" role="status"><IconActivityHeartbeat size={16}/> Abrindo intervalo…</div>}
-    {!project || !data ? <Home projects={recent} busy={busy} importAvailable={importAvailable} onImport={() => setDialog('import')} onCatalog={() => setDialog('catalog')} onResume={openProject}/> :
+    {!project || !data ? <Home projects={recent} busy={busy} importAvailable={importAvailable} onImport={() => setDialog('import')} onCatalog={() => setDialog('catalog')} onResume={openProject} onShowProjects={() => setDialog('projects')}/> :
       <>
         <main className="workspace">
           <div className="workspace-heading">
@@ -246,11 +238,11 @@ export default function App() {
               <button className="secondary settings-button" disabled={busy} onClick={() => setDialog('parameters')}><IconAdjustmentsHorizontal size={19}/>Parâmetros</button>
             </div>
           </div>
-          <div ref={stage} className={step === 4 ? 'report-layout' : 'work-grid'}>
-            {step === 4 ? <div data-stage-enter><Report data={data} notes={project.notes} history={project.archivedReviews}
+          <div className={step === 4 ? 'report-layout' : 'work-grid'}>
+            {step === 4 ? <div data-entrance="report"><Report data={data} notes={project.notes} history={project.archivedReviews}
               onExport={() => changeProject((item) => item.data === data ? { exported: true } : {})} onAnalyze={() => goTo(1)}/></div> : <>
-              <div data-stage-enter className="viewer-column"><Viewer key={`${project.id}:${data.row_start}:${data.depth.length}`} data={data} step={step} region={region} onSelect={setRegionId}/></div>
-              <div data-stage-enter className="inspector-column"><Inspector key={project.id} step={step} data={data} busy={busy} region={region} notes={project.notes}
+              <div className="viewer-column"><Viewer key={`${project.id}:${data.row_start}:${data.depth.length}`} data={data} step={step} region={region} onSelect={setRegionId}/></div>
+              <div className="inspector-column"><Inspector key={project.id} step={step} data={data} busy={busy} region={region} notes={project.notes}
                 noteScope={project.resultStamp} onSelect={setRegionId}
                 onAnalyze={analyze} onStep={goTo} onNote={annotate} validated={project.validated}
                 onValidate={() => changeProject(() => ({ validated: true, stage: 3 }))}
@@ -263,7 +255,8 @@ export default function App() {
           </div>
         </main>
         <footer className="workflow-footer">
-          <nav className="workflow" aria-label="Etapas da inspeção">
+          <nav className="workflow" aria-label="Etapas da inspeção" style={{ '--step-index': step } as CSSProperties}>
+            <span className="workflow-indicator" aria-hidden="true"/>
             {stages.map(({ id, icon: Icon, label }) => <button className="step" key={id} aria-current={step === id ? 'step' : undefined} data-complete={done[id]} data-next={id === suggested}
               title={done[id] ? 'Concluída' : id === suggested ? 'Próxima etapa sugerida' : undefined} onClick={() => goTo(id)}>
               <span className="step-icon"><Icon size={20}/></span><strong>{label}</strong>

@@ -64,7 +64,7 @@ export default function Viewer({ data, step, region, onSelect }: Props) {
   return <section className="viewer card" aria-label="Visualizador da imagem acústica">
     <header className="viewer-header">
       <div className="viewer-title"><div className="icon-box"><IconLayersIntersect size={20}/></div><h2>Imagem acústica</h2></div>
-      <div className="segments" aria-label="Modo de visualização">
+      <div className="segments" aria-label="Modo de visualização" data-view={three ? '3d' : '2d'}>
         <button aria-pressed={!three} onClick={() => setThree(false)}><IconPhoto size={16}/>2D</button>
         <button aria-pressed={three} onClick={() => setThree(true)}><IconBox size={16}/>3D</button>
       </div>

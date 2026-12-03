@@ -8,19 +8,66 @@ async function openWaid(page: Page, name = 'TATU-22') {
   await expect(page.getByRole('img', { name: 'Imagem acústica do intervalo' })).toBeVisible()
 }
 
-test('loads the five illustrated cards and the cutout on desktop', async ({ page }) => {
+test('uses the full-width home background and tall illustrated cards on desktop', async ({ page }) => {
   const phases = ['explorar', 'reconstruir', 'validar', 'revisar', 'relatorio']
   const assets = Promise.all(phases.map((phase) =>
     page.waitForResponse((response) => response.url().endsWith(`/images/fase-${phase}.webp`))))
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Como funciona' })).toBeVisible()
-  await expect(page.locator('.home-flow > li')).toHaveCount(5)
+  const cards = page.locator('.home-flow > li')
+  await expect(cards).toHaveCount(5)
   for (const response of await assets) {
     expect(response.ok()).toBe(true)
     expect(response.headers()['content-type']).toContain('image/webp')
   }
-  await expect(page.locator('.hero-art img')).toHaveJSProperty('naturalWidth', 760)
-  await expect(page.locator('.azimuth-guide')).toContainText('270°')
+  await expect(page.locator('.home-background img')).toHaveJSProperty('naturalWidth', 1672)
+  expect(await page.locator('.home-background').evaluate((element) =>
+    element.getBoundingClientRect().width)).toBe(await page.evaluate(() => document.documentElement.clientWidth))
+  await expect(cards.first().getByRole('heading', { name: 'Explorar' })).toHaveCSS('text-align', 'center')
+  await expect(cards.first().getByText('Inspecione o perfil acústico e encontre regiões de interesse.')).toBeVisible()
+  expect((await cards.first().boundingBox())?.height).toBeGreaterThanOrEqual(220)
+})
+
+test('slides the active stage indicator and honors reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await openWaid(page)
+  const indicator = page.locator('.workflow-indicator')
+  await indicator.evaluate((element) => {
+    element.addEventListener('transitionrun', (event) => {
+      if (event instanceof TransitionEvent && event.propertyName === 'transform') {
+        element.setAttribute('data-slide-observed', 'true')
+      }
+    })
+  })
+
+  await page.getByRole('button', { name: /^Reconstruir/ }).click()
+  await expect(page.getByRole('heading', { name: 'Comparação', exact: true })).toBeVisible()
+  await expect(indicator).toHaveAttribute('data-slide-observed', 'true')
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect(await indicator.evaluate((element) => parseFloat(getComputedStyle(element).transitionDuration))).toBeLessThan(0.01)
+  await page.getByRole('button', { name: /^Validar/ }).click()
+  await expect(page.getByRole('heading', { name: 'Validação da reconstrução' })).toBeVisible()
+})
+
+test('keeps all five cards in view on a shorter desktop and lists older projects', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const well of ['TATU-22', 'ANTILOPE-25', 'ANTILOPE-37', 'BOTOROSA-47']) {
+    await openWaid(page, well)
+    await expect(page.getByText('Salvo neste navegador')).toBeVisible()
+  }
+  await page.getByRole('button', { name: 'Início do GeoNexo' }).click()
+  await expect(page.locator('.home-recents .recent-card')).toHaveCount(3)
+  const cards = page.locator('.home-flow > li')
+  await expect(cards).toHaveCount(5)
+  expect(await cards.evaluateAll((items) =>
+    items.every((item) => item.getBoundingClientRect().bottom <= window.innerHeight))).toBe(true)
+
+  await page.getByRole('button', { name: 'Ver todos os projetos' }).click()
+  const projects = page.getByRole('dialog', { name: 'Projetos recentes' })
+  await expect(projects.locator('.recent-card')).toHaveCount(4)
+  await expect(projects.getByRole('button', { name: /TATU-22.*Petrobras/ })).toBeVisible()
 })
 
 test('inspects WAID, compares reconstruction, reviews and exports to disk', async ({ page }) => {
@@ -87,7 +134,7 @@ test('renders a rotatable cylinder and opens the model selector on a narrow scre
   await page.getByRole('button', { name: 'Fechar assistente' }).click()
   await page.getByRole('button', { name: 'Início do GeoNexo' }).click()
   await page.setViewportSize({ width: 320, height: 740 })
-  await expect(page.locator('.hero-art img')).toHaveJSProperty('naturalWidth', 380)
+  await expect(page.locator('.home-background img')).toHaveJSProperty('naturalWidth', 680)
   await expect(page.getByRole('heading', { name: 'Como funciona' })).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Projetos recentes' })).toBeVisible()
   expect(phaseRequests).toEqual([])

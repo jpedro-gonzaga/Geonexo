@@ -5,30 +5,12 @@ import { completedStages, type Project } from './projects'
 import { stages } from './stages'
 
 const phases = [
-  { art: 'explorar', caption: 'Ler o perfil' },
-  { art: 'reconstruir', caption: 'Preencher lacunas' },
-  { art: 'validar', caption: 'Comparar métodos' },
-  { art: 'revisar', caption: 'Conferir regiões' },
-  { art: 'relatorio', caption: 'Exportar resultados' },
+  { art: 'explorar', description: 'Inspecione o perfil acústico e encontre regiões de interesse.' },
+  { art: 'reconstruir', description: 'Estime os trechos ausentes e compare o resultado com a entrada.' },
+  { art: 'validar', description: 'Confira a cobertura e, com referência, o erro da reconstrução.' },
+  { art: 'revisar', description: 'Examine as regiões sinalizadas e registre suas observações.' },
+  { art: 'relatorio', description: 'Exporte os resultados, as métricas disponíveis e as anotações.' },
 ] as const
-
-function AzimuthArtwork() {
-  return <figure className="hero-art">
-    <picture>
-      <source media="(max-width: 650px)" srcSet="/images/poco-azimute-380.webp"/>
-      <img src="/images/poco-azimute-760.webp" alt="" width="760" height="760" fetchPriority="high"/>
-    </picture>
-    <div className="azimuth-guide" aria-hidden="true">
-      <i className="azimuth-orbit"/>
-      <i className="azimuth-axis"/>
-      <span className="angle-zero">0°</span>
-      <span className="angle-east">90°</span>
-      <span className="angle-south">180°</span>
-      <span className="angle-west">270°</span>
-    </div>
-    <figcaption>Ilustração conceitual</figcaption>
-  </figure>
-}
 
 function Preview({ project }: { project: Project }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -60,50 +42,66 @@ export function RecentProjects({ projects, onResume }: { projects: Project[]; on
   </div>
 }
 
-export default function Home({ projects, busy, importAvailable, onImport, onCatalog, onResume }: {
-  projects: Project[]; busy: boolean; importAvailable: boolean; onImport: () => void; onCatalog: () => void; onResume: (project: Project) => void
+export default function Home({ projects, busy, importAvailable, onImport, onCatalog, onResume, onShowProjects }: {
+  projects: Project[]; busy: boolean; importAvailable: boolean; onImport: () => void; onCatalog: () => void
+  onResume: (project: Project) => void; onShowProjects: () => void
 }) {
   return <main className="home">
     <div className="home-intro">
-      <AzimuthArtwork/>
-      <section className="home-hero" aria-labelledby="home-title">
-        <div className="hero-copy">
-          <div className="hero-rule"/>
-          <h1 id="home-title">Inicie sua análise</h1>
-          <p>Explore imagens acústicas e revise as regiões do poço.</p>
-          <div className="home-actions">
-            <article className="home-action tactile">
-              <div className="home-action-icon"><IconFileUpload size={25} stroke={1.65}/></div>
-              <h2>Nova análise</h2>
-              <div className="home-action-controls">
-                <button className="primary" onClick={onImport} disabled={busy || !importAvailable}>Importar CSV<IconArrowRight size={17}/></button>
-                <button className="quiet" onClick={onCatalog} disabled={busy}><IconDatabase size={15}/>Amostras WAID</button>
-              </div>
-              {!importAvailable && <p className="muted">Limite de seis CSVs nesta aba.</p>}
-            </article>
-            <article className="home-action tactile">
-              <div className="home-action-icon"><IconFolderOpen size={25} stroke={1.65}/></div>
-              <h2>Retomar análise</h2>
-              <div className="home-action-controls">
-                <button className="primary" disabled={busy || !projects.length} onClick={() => onResume(projects[0])}>
-                  Abrir último projeto<IconArrowRight size={17}/>
-                </button>
-              </div>
-            </article>
+      <picture className="home-background" aria-hidden="true">
+        <source media="(max-width: 650px)" srcSet="/images/fundo-home-680.webp"/>
+        <img src="/images/fundo-home-1672.webp" alt="" width="1672" height="941" fetchPriority="high"/>
+      </picture>
+      <div className="home-inner">
+        <section className="home-hero" aria-labelledby="home-title">
+          <div className="hero-copy">
+            <div className="hero-intro" data-entrance="intro">
+              <div className="hero-rule"/>
+              <h1 id="home-title">Inicie sua análise</h1>
+              <p>Explore imagens acústicas e revise as regiões do poço.</p>
+            </div>
+            <div className="home-actions">
+              <article className="home-action tactile">
+                <div className="home-action-icon"><IconFileUpload size={25} stroke={1.65}/></div>
+                <h2>Nova análise</h2>
+                <div className="home-action-controls">
+                  <button className="primary" onClick={onImport} disabled={busy || !importAvailable}>Importar CSV<IconArrowRight size={17}/></button>
+                  <button className="quiet" onClick={onCatalog} disabled={busy}><IconDatabase size={15}/>Amostras WAID</button>
+                </div>
+                {!importAvailable && <p className="muted">Limite de seis CSVs nesta aba.</p>}
+              </article>
+              <article className="home-action tactile">
+                <div className="home-action-icon"><IconFolderOpen size={25} stroke={1.65}/></div>
+                <h2>Retomar análise</h2>
+                <div className="home-action-controls">
+                  <button className="primary" disabled={busy || !projects.length} onClick={() => onResume(projects[0])}>
+                    Abrir último projeto<IconArrowRight size={17}/>
+                  </button>
+                </div>
+              </article>
+            </div>
           </div>
-        </div>
-      </section>
-      <section className="home-section home-recents" aria-labelledby="recent-title">
-        <h2 id="recent-title"><IconHistory size={21}/>Projetos recentes</h2>
-        {projects.length ? <RecentProjects projects={projects.slice(0, 4)} onResume={onResume}/>
-          : <div className="recent-empty">Os projetos aparecem aqui quando você abre uma análise.</div>}
-      </section>
+        </section>
+        <section className="home-section home-recents" aria-labelledby="recent-title">
+          <header className="home-section-heading">
+            <h2 id="recent-title"><IconHistory size={21}/>Projetos recentes</h2>
+            {projects.length > 3 && <button className="quiet" onClick={onShowProjects} aria-label="Ver todos os projetos">
+              Ver todos<IconArrowRight size={14}/>
+            </button>}
+          </header>
+          {projects.length ? <RecentProjects projects={projects.slice(0, 3)} onResume={onResume}/>
+            : <div className="recent-empty">Os projetos aparecem aqui quando você abre uma análise.</div>}
+        </section>
+      </div>
     </div>
-    <section className="home-section home-explainer" aria-labelledby="flow-title">
+    <section className="home-section home-explainer home-inner" aria-labelledby="flow-title">
       <h2 id="flow-title"><IconRoute size={21}/>Como funciona</h2>
       <ol className="home-flow">
-        {stages.map(({ id, label, icon: Icon }) => <li key={label} className="tactile" data-art={phases[id].art}>
-          <div className="phase-label"><Icon size={19}/><span><strong>{label}</strong><small>{phases[id].caption}</small></span></div>
+        {stages.map(({ id, label }) => <li key={label} className="tactile" data-art={phases[id].art}>
+          <div className="phase-label">
+            <h3>{label}</h3>
+            <p>{phases[id].description}</p>
+          </div>
         </li>)}
       </ol>
     </section>
