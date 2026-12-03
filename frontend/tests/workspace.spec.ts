@@ -8,6 +8,21 @@ async function openWaid(page: Page, name = 'TATU-22') {
   await expect(page.getByRole('img', { name: 'Imagem acústica do intervalo' })).toBeVisible()
 }
 
+test('loads the five illustrated cards and the cutout on desktop', async ({ page }) => {
+  const phases = ['explorar', 'reconstruir', 'validar', 'revisar', 'relatorio']
+  const assets = Promise.all(phases.map((phase) =>
+    page.waitForResponse((response) => response.url().endsWith(`/images/fase-${phase}.webp`))))
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Como funciona' })).toBeVisible()
+  await expect(page.locator('.home-flow > li')).toHaveCount(5)
+  for (const response of await assets) {
+    expect(response.ok()).toBe(true)
+    expect(response.headers()['content-type']).toContain('image/webp')
+  }
+  await expect(page.locator('.hero-art img')).toHaveJSProperty('naturalWidth', 760)
+  await expect(page.locator('.azimuth-guide')).toContainText('270°')
+})
+
 test('inspects WAID, compares reconstruction, reviews and exports to disk', async ({ page }) => {
   await openWaid(page)
   await expect(page.getByRole('heading', { name: 'Parede do poço' })).toBeVisible()
@@ -53,6 +68,8 @@ test('inspects WAID, compares reconstruction, reviews and exports to disk', asyn
 test('renders a rotatable cylinder and opens the model selector on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  const phaseRequests: string[] = []
+  page.on('request', (request) => { if (request.url().includes('/images/fase-')) phaseRequests.push(request.url()) })
   await openWaid(page)
   await page.getByRole('button', { name: '3D', exact: true }).click()
   const webgl = page.locator('.model-host canvas')
@@ -70,7 +87,10 @@ test('renders a rotatable cylinder and opens the model selector on a narrow scre
   await page.getByRole('button', { name: 'Fechar assistente' }).click()
   await page.getByRole('button', { name: 'Início do GeoNexo' }).click()
   await page.setViewportSize({ width: 320, height: 740 })
-  await expect(page.locator('.hero-art img')).toHaveJSProperty('complete', true)
+  await expect(page.locator('.hero-art img')).toHaveJSProperty('naturalWidth', 380)
+  await expect(page.getByRole('heading', { name: 'Como funciona' })).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Projetos recentes' })).toBeVisible()
+  expect(phaseRequests).toEqual([])
   expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true)
 })
 
@@ -125,6 +145,7 @@ test('resumes a WAID project and clears validation when reconstruction changes',
   await expect(page.getByRole('button', { name: /^Validar/ })).toHaveAttribute('data-complete', 'true')
   await expect(page.getByText('Salvo neste navegador')).toBeVisible()
   await page.reload()
+  await expect(page.getByRole('button', { name: /TATU-22.*Petrobras/ })).toContainText('60%')
   await page.getByRole('button', { name: 'Abrir último projeto' }).click()
   await expect(page.getByRole('button', { name: /^Revisar/ })).toHaveAttribute('aria-current', 'step')
   await expect(page.getByRole('button', { name: /^Validar/ })).toHaveAttribute('data-complete', 'true')

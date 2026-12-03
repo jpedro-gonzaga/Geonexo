@@ -1,5 +1,6 @@
 """React workspace routes over the pinned GeoNexo Python engine."""
 
+import mimetypes
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -197,4 +198,5 @@ def ask_gemini(prompt: ChatPrompt, request: Request):
 app.include_router(router)
 frontend_dist = ROOT / "frontend/dist"
 if (frontend_dist / "index.html").is_file():
+    mimetypes.add_type("image/webp", ".webp")
     app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="workspace-ui")

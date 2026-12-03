@@ -12,7 +12,13 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
     env:
       PYTHONPATH: backend
       GEONEXO_TEST_URL: http://127.0.0.1:8000
@@ -35,8 +41,6 @@ jobs:
       - run: python -m ruff check --select F server backend/app backend/geonexo backend/tests backend/scripts
       - run: npm --prefix frontend ci
       - run: npm --prefix frontend run build
-      - run: npx playwright install --with-deps chromium firefox webkit
-        working-directory: frontend
       - name: Chromium, Firefox e WebKit
         run: |
           python -m uvicorn server.main:app --host 127.0.0.1 --port 8000 &
