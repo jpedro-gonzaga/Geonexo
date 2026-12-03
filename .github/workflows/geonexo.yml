@@ -1,0 +1,50 @@
+name: GeoNexo
+
+on:
+  push:
+    paths: ['frontend/**', 'backend', 'server/**', '.gitmodules', '.github/workflows/geonexo.yml']
+  pull_request:
+    paths: ['frontend/**', 'backend', 'server/**', '.gitmodules', '.github/workflows/geonexo.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: backend
+      GEONEXO_TEST_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: python -m pip install -r backend/requirements.txt
+      - run: python -m pytest -q server backend/tests
+      - run: python -m ruff check --select F server backend/app backend/geonexo backend/tests backend/scripts
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend run build
+      - run: npx playwright install --with-deps chromium firefox webkit
+        working-directory: frontend
+      - name: Chromium, Firefox e WebKit
+        run: |
+          python -m uvicorn server.main:app --host 127.0.0.1 --port 8000 &
+          for attempt in {1..120}; do
+            if curl -fsS http://127.0.0.1:8000/health | grep -q '"model_available":true'; then
+              npm --prefix frontend test
+              exit $?
+            fi
+            sleep 1
+          done
+          exit 1

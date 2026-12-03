@@ -1,6 +1,7 @@
-import { IconDownload, IconFileAnalytics, IconPrinter } from '@tabler/icons-react'
+import { IconArrowRight, IconDownload, IconFileAnalytics, IconPrinter } from '@tabler/icons-react'
 import { format, type Inspection, type Notes } from './api'
 import { contrastRange, paint } from './acoustics'
+import type { ArchivedReview } from './projects'
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
@@ -11,11 +12,26 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export default function Report({ data, notes }: { data: Inspection; notes: Notes }) {
+export default function Report({ data, notes, history, onExport, onAnalyze }: {
+  data: Inspection; notes: Notes; history: ArchivedReview[]; onExport: () => void; onAnalyze: () => void
+}) {
+  const values = data.reconstruction
+  if (!values) return <section className="card report">
+    <IconFileAnalytics size={28}/>
+    <h2>Relatório pendente</h2>
+    <p>Execute uma reconstrução para exportar o relatório.</p>
+    <button className="primary report-next" onClick={onAnalyze}>Ir para reconstrução<IconArrowRight size={17}/></button>
+  </section>
+
   const stem = `geonexo-${data.well_id}-${data.row_start}`
+  const output = values
+  function exportFile(blob: Blob, name: string) {
+    download(blob, name)
+    onExport()
+  }
+
   function exportCsv() {
-    const values = data.reconstruction ?? data.original
-    const rows = ['DEPTH;AZIMUTH_INDEX;ORIGINAL;RESULTADO;TIPO', ...values.flatMap((row, y) => row.map((value, x) => {
+    const rows = ['DEPTH;AZIMUTH_INDEX;ORIGINAL;RESULTADO;TIPO', ...output.flatMap((row, y) => row.map((value, x) => {
       const original = data.original[y][x]
       const masked = data.artificial_mask?.[y][x]
       const kind = original === null
@@ -23,12 +39,12 @@ export default function Report({ data, notes }: { data: Inspection; notes: Notes
         : masked ? value === null ? 'simulada_em_aberto' : 'estimativa_mascara_simulada' : 'medido'
       return [data.depth[y], x, original ?? '', value ?? '', kind].join(';')
     }))]
-    download(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' }), `${stem}.csv`)
+    exportFile(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' }), `${stem}.csv`)
   }
   function exportImage() {
     const canvas = document.createElement('canvas')
-    paint(canvas, data.reconstruction ?? data.original, contrastRange(data.original))
-    canvas.toBlob((blob) => { if (blob) download(blob, `${stem}.png`) })
+    paint(canvas, output, contrastRange(data.original))
+    canvas.toBlob((blob) => { if (blob) exportFile(blob, `${stem}.png`) })
   }
 
   return <section className="card report">
@@ -46,7 +62,7 @@ export default function Report({ data, notes }: { data: Inspection; notes: Notes
       <div className="report-note" key={region.region_id}><strong>{region.label} · {notes[region.region_id].approved ? 'Revisada' : 'Anotação'}</strong>
         <p>{notes[region.region_id].text}</p></div>)}
     <div className="report-actions">
-      <button className="primary" onClick={() => download(new Blob([JSON.stringify({ schema_version: 1, ...data, notes }, null, 2)], { type: 'application/json' }), `${stem}.json`)}><IconDownload size={18}/>Baixar JSON</button>
+      <button className="primary" onClick={() => exportFile(new Blob([JSON.stringify({ schema_version: 1, ...data, notes, archived_reviews: history }, null, 2)], { type: 'application/json' }), `${stem}.json`)}><IconDownload size={18}/>Baixar JSON</button>
       <button className="secondary" onClick={exportCsv}>CSV</button><button className="secondary" onClick={exportImage}>PNG</button>
       <button className="secondary" onClick={() => window.print()}><IconPrinter size={18}/>Imprimir / PDF</button>
     </div>

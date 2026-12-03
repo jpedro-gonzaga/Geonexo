@@ -4,7 +4,11 @@ Base de trabalho do Desafio 07 do hackathon de Indústria e Energia. A proposta 
 
 ## Aplicação de inspeção
 
-O React é a entrada principal do ambiente de inspeção. A navegação percorre **Explorar, Reconstruir, Validar, Revisar e Relatório**. O visualizador 2D e a parede cilíndrica no Three.js usam a mesma matriz acústica. O comparador oferece a entrada com lacunas, a previsão bruta, o resultado após o limiar e, na simulação, o OpenCV e a referência. O assistente abre no rodapé e permite escolher entre síntese local e Gemini configurado.
+Na tela inicial, abra uma amostra WAID, importe um CSV ou retome um projeto recente. Na análise, use a barra inferior para alternar livremente entre **Explorar, Reconstruir, Validar, Revisar e Relatório**. A confirmação da validação vale para o resultado atual. Uma nova reconstrução reabre essa etapa, e mudanças de anotações reabrem a exportação.
+
+O visualizador 2D e a parede cilíndrica no Three.js usam a mesma matriz acústica. O comparador oferece a entrada com lacunas, a previsão bruta, o resultado após o limiar e, na simulação, o OpenCV e a referência. O assistente abre no rodapé e permite escolher entre síntese local e Gemini configurado.
+
+Até oito projetos recentes WAID, com seus resultados e anotações, são salvos no IndexedDB do navegador de origem. Uma aba com uma cópia desatualizada mantém suas edições em memória se outra aba já salvou uma versão mais recente. CSVs próprios e as respectivas anotações ficam na aba que os importou. Exporte o resultado para guardá-lo fora da sessão. O JSON inclui as anotações arquivadas de reconstruções anteriores, com os parâmetros correspondentes.
 
 ### Executar no Windows
 
@@ -32,14 +36,22 @@ O submódulo [backend](https://github.com/LuisFelipeRC1/geonexo-backend/tree/e00
 - **Unidades e limites.** A versão WAID e a atribuição à Petrobras acompanham os resultados. A amplitude é exibida em dB nos recortes WAID. A profundidade conserva os valores publicados e o azimute usa índices de amostra. A geometria 3D é esquemática e o sinal MC Dropout mede divergência sem calibração probabilística. [Dados Petrobras WAID](https://github.com/petrobras/waid/tree/f8926d060cac24cdee37563546db85daf06a2859)
 - **Assistente.** A síntese local usa o contexto da sessão. Para habilitar Gemini, configure `GEMINI_API_KEY` no ambiente do processo Python e, se necessário, `GEMINI_MODEL`. O serviço externo recebe apenas uma instrução fixa para o atalho escolhido em fonte WAID. Perguntas livres, anotações, matrizes e CSVs próprios ficam fora da chamada externa.
 
-Para verificar código e navegador, mantenha a API e o servidor Vite ativos. A suíte Playwright usa o Chrome instalado:
+### Verificar o fluxo
+
+No Windows, o Playwright usa o Chrome instalado e as versões de Firefox e WebKit baixadas pela suíte. Com a API rodando, execute a partir da raiz:
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path backend).Path
 .venv/Scripts/python.exe -m pytest -q server backend/tests
 .venv/Scripts/python.exe -m ruff check --select F server backend/app backend/geonexo backend/tests backend/scripts
+Push-Location frontend
+npx playwright install firefox webkit
+Pop-Location
+$env:GEONEXO_TEST_URL = 'http://127.0.0.1:8000'
 npm --prefix frontend test
 ```
+
+Para usar o Vite em vez do build servido pelo FastAPI, mantenha o servidor de desenvolvimento ativo e configure `GEONEXO_TEST_URL` para `http://127.0.0.1:5173`. O workflow `GeoNexo` executa os mesmos cenários no Ubuntu com Chromium, Firefox e WebKit.
 
 ## Pesquisa e proposta
 
